@@ -31,7 +31,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enabled = baseline;
+controls.enabled = true;
 controls.enableDamping = true;
 controls.dampingFactor = 0.05;
 controls.minDistance = 5;
@@ -108,7 +108,7 @@ if (baseline) {
   });
 }
 
-const experience = baseline ? null : new GalaxyWellExperience({ onPointer: updatePointerWorld });
+const experience = baseline ? null : new GalaxyWellExperience({ onPointer: updatePointerWorld, controls });
 let frameCount = 0;
 let fpsTime = performance.now();
 let lastFrame = performance.now();
@@ -156,7 +156,6 @@ async function initialize() {
         document.querySelector('#star-count').textContent = config.starCount.toLocaleString();
       }
       document.documentElement.classList.add('is-ready');
-      experience?.armDemo();
       animate();
       return;
     } catch (error) {

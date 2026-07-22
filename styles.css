@@ -12,6 +12,7 @@ canvas{display:block;width:100%;height:100%}
 .gw-title{position:absolute;top:max(20px,env(safe-area-inset-top));left:20px;display:grid;gap:6px;color:rgba(245,246,255,.86);font-size:11px;letter-spacing:.18em;line-height:1.2}
 .gw-title strong{font-weight:500}.gw-title span{font-size:9px;letter-spacing:.11em;opacity:.46}
 .gw-hint{position:absolute;left:20px;right:20px;bottom:max(27px,calc(env(safe-area-inset-bottom) + 18px));color:rgba(245,246,255,.65);font-size:10px;letter-spacing:.14em;text-align:center;text-transform:uppercase;transition:opacity .3s}
+.gw-hint.is-discovered{opacity:0}
 .gw-well,.gw-guide{position:fixed;left:0;top:0;transform:translate3d(calc(var(--x,50vw) - 50%),calc(var(--y,50vh) - 50%),0);opacity:0;transition:opacity .18s}
 .gw-well{width:54px;height:54px;border:1px solid rgba(218,232,255,.3);border-radius:50%;filter:drop-shadow(0 0 8px rgba(120,175,255,.25))}
 .gw-well i{position:absolute;inset:-1px;border:1.5px solid rgba(238,245,255,.9);border-radius:50%;clip-path:polygon(50% 50%,50% 0,100% 0,100% calc(var(--charge,0)*100%),50% calc(var(--charge,0)*100%))}

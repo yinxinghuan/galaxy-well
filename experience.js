@@ -1,20 +1,6 @@
 const COPY = {
-  zh: {
-    idle: '按住星盘 · 松手释放',
-    charging: '保持引力',
-    collapse: '正在坍缩',
-    release: '释放',
-    recover: '星系复原',
-    ready: '引力已满'
-  },
-  en: {
-    idle: 'HOLD THE FIELD · RELEASE',
-    charging: 'HOLD GRAVITY',
-    collapse: 'COLLAPSING',
-    release: 'RELEASE',
-    recover: 'REFORMING',
-    ready: 'GRAVITY FULL'
-  }
+  zh: { gesture: '双指按住星盘' },
+  en: { gesture: 'TWO FINGERS ON THE GALAXY' }
 };
 
 function locale() {
@@ -51,8 +37,9 @@ class Tone {
 }
 
 export class GalaxyWellExperience {
-  constructor({ onPointer }) {
+  constructor({ onPointer, controls }) {
     this.onPointer = onPointer;
+    this.controls = controls;
     this.copy = COPY[locale()];
     this.hint = document.querySelector('[data-hint]');
     this.cursor = document.querySelector('[data-well]');
@@ -68,6 +55,9 @@ export class GalaxyWellExperience {
     this.fullTonePlayed = false;
     this.tone = new Tone();
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.touchPoints = new Map();
+    this.effectTouchIds = new Set();
+    this.defaultTwoTouchAction = controls.touches.TWO;
 
     this.bind();
     this.setState('idle');
@@ -80,26 +70,10 @@ export class GalaxyWellExperience {
   }
 
   bind() {
-    window.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0 || this.state !== 'idle') return;
-      this.cancelDemo();
-      this.tone.unlock();
-      this.tone.play(68, 68, 0.12);
-      this.pointerId = event.pointerId;
-      this.begin(event.clientX, event.clientY, false);
-      document.documentElement.setPointerCapture?.(event.pointerId);
-    });
-    window.addEventListener('pointermove', (event) => {
-      if (event.pointerId !== this.pointerId || this.state !== 'charging') return;
-      this.move(event.clientX, event.clientY);
-    });
-    const end = (event) => {
-      if (event.pointerId !== this.pointerId) return;
-      this.pointerId = null;
-      this.finishCharge();
-    };
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
+    window.addEventListener('pointerdown', (event) => this.onTouchDown(event), true);
+    window.addEventListener('pointermove', (event) => this.onTouchMove(event), true);
+    window.addEventListener('pointerup', (event) => this.onTouchEnd(event), true);
+    window.addEventListener('pointercancel', (event) => this.onTouchEnd(event), true);
     window.addEventListener('keydown', (event) => {
       if (event.code !== 'Space' || event.repeat || this.state !== 'idle') return;
       event.preventDefault();
@@ -113,6 +87,44 @@ export class GalaxyWellExperience {
     });
   }
 
+  onTouchDown(event) {
+    if (event.pointerType !== 'touch') return;
+    this.touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (this.touchPoints.size !== 2 || this.state !== 'idle') return;
+    const points = [...this.touchPoints.entries()];
+    const radius = Math.min(innerWidth, innerHeight) * 0.42;
+    const insideGalaxy = points.every(([, point]) => Math.hypot(point.x - innerWidth / 2, point.y - innerHeight / 2) <= radius);
+    if (!insideGalaxy) return;
+
+    this.controls.touches.TWO = -1;
+    this.effectTouchIds = new Set(points.map(([id]) => id));
+    const x = (points[0][1].x + points[1][1].x) / 2;
+    const y = (points[0][1].y + points[1][1].y) / 2;
+    this.tone.unlock();
+    this.tone.play(68, 68, 0.12);
+    this.begin(x, y, false);
+  }
+
+  onTouchMove(event) {
+    if (event.pointerType !== 'touch' || !this.touchPoints.has(event.pointerId)) return;
+    this.touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (this.state !== 'charging' || !this.effectTouchIds.has(event.pointerId)) return;
+    const points = [...this.effectTouchIds].map((id) => this.touchPoints.get(id)).filter(Boolean);
+    if (points.length === 2) this.move((points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2);
+  }
+
+  onTouchEnd(event) {
+    if (event.pointerType !== 'touch') return;
+    const wasEffectTouch = this.effectTouchIds.has(event.pointerId);
+    this.touchPoints.delete(event.pointerId);
+    this.effectTouchIds.delete(event.pointerId);
+    if (wasEffectTouch && this.state === 'charging') this.finishCharge();
+    if (this.touchPoints.size === 0) {
+      this.effectTouchIds.clear();
+      this.controls.touches.TWO = this.defaultTwoTouchAction;
+    }
+  }
+
   begin(x, y, synthetic) {
     this.synthetic = synthetic;
     this.startedAt = performance.now();
@@ -122,6 +134,7 @@ export class GalaxyWellExperience {
     this.setState('charging');
     this.cursor.classList.add('is-visible');
     this.guide.classList.toggle('is-visible', synthetic);
+    if (!synthetic) this.hint.classList.add('is-discovered');
   }
 
   move(x, y) {
@@ -153,7 +166,7 @@ export class GalaxyWellExperience {
 
   setState(next) {
     this.state = next;
-    this.hint.textContent = this.copy[next] || this.copy.idle;
+    this.hint.textContent = this.copy.gesture;
     document.documentElement.dataset.phase = next;
   }
 
@@ -189,7 +202,6 @@ export class GalaxyWellExperience {
       this.cursor.style.setProperty('--charge', this.charge);
       if (this.charge >= 1 && !this.fullTonePlayed) {
         this.fullTonePlayed = true;
-        this.hint.textContent = this.copy.ready;
         if (!this.synthetic) this.tone.play(150, 150, 0.08, 'triangle', 0.009);
       }
     } else if (this.state === 'collapse') {
